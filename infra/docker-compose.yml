@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: svs
+      POSTGRES_PASSWORD: svs
+      POSTGRES_DB: semantic_video_search
+    ports:
+      - "5432:5432"
+    volumes:
+      - svs-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U svs -d semantic_video_search"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  svs-postgres-data:

@@ -36,8 +36,20 @@ export function createApp(dependencies: ApiDependencies) {
       return context.json({ error: "A YouTube URL is required" }, 400);
     }
 
+    let youtube: ReturnType<typeof parseYouTubeUrl>;
     try {
-      const youtube = parseYouTubeUrl(parsed.data.url);
+      youtube = parseYouTubeUrl(parsed.data.url);
+    } catch (error) {
+      return context.json(
+        {
+          error:
+            error instanceof Error ? error.message : "Unsupported YouTube URL"
+        },
+        400
+      );
+    }
+
+    try {
       const video = await dependencies.videos.createOrGetVideo({
         source: "youtube",
         sourceVideoId: youtube.videoId,
@@ -49,17 +61,18 @@ export function createApp(dependencies: ApiDependencies) {
       }
 
       return context.json({ video }, 201);
-    } catch (error) {
-      return context.json(
-        { error: error instanceof Error ? error.message : "Import failed" },
-        400
-      );
+    } catch {
+      return context.json({ error: "Import failed" }, 500);
     }
   });
 
   app.get("/api/videos/recent", async (context) => {
-    const videos = await dependencies.videos.listRecent(20);
-    return context.json({ videos });
+    try {
+      const videos = await dependencies.videos.listRecent(20);
+      return context.json({ videos });
+    } catch {
+      return context.json({ error: "Could not load recent videos" }, 500);
+    }
   });
 
   app.get("/api/search", async (context) => {
@@ -68,9 +81,13 @@ export function createApp(dependencies: ApiDependencies) {
       return context.json({ error: "Search query is required" }, 400);
     }
 
-    const embedding = await dependencies.embedQuery(query);
-    const results = await dependencies.segments.search(embedding, 10);
-    return context.json({ query, results });
+    try {
+      const embedding = await dependencies.embedQuery(query);
+      const results = await dependencies.segments.search(embedding, 10);
+      return context.json({ query, results });
+    } catch {
+      return context.json({ error: "Search failed" }, 500);
+    }
   });
 
   return app;

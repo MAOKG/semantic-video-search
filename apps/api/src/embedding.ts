@@ -11,7 +11,8 @@ export function createOpenAIEmbedQuery(options: {
   return async (text: string) => {
     const response = await client.embeddings.create({
       model: options.model,
-      input: text
+      input: text,
+      dimensions: 1536
     });
 
     const embedding = response.data[0]?.embedding;

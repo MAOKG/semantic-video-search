@@ -1,14 +1,57 @@
 import type { VideoRecord } from "@svs/shared";
-import { getDb } from "../client";
+import type { Db } from "../client";
 import { mapVideo } from "../rows";
 import type { VideoRow } from "../types";
 
-export async function createOrGetVideo(input: {
+export type CreateVideoInput = {
   source: "youtube";
   sourceVideoId: string;
   url: string;
-}): Promise<VideoRecord> {
-  const result = await getDb().query<VideoRow>(
+};
+
+export type VideoMetadataInput = {
+  title: string | null;
+  channelName: string | null;
+  thumbnailUrl: string | null;
+  durationSeconds: number | null;
+};
+
+export type VideoRepository = ReturnType<typeof createVideoRepository>;
+
+export function createVideoRepository(db: Db) {
+  return {
+    createOrGetVideo(input: CreateVideoInput): Promise<VideoRecord> {
+      return createOrGetVideo(db, input);
+    },
+    listRecent(limit: number): Promise<VideoRecord[]> {
+      return listRecent(db, limit);
+    },
+    markIndexing(videoId: string): Promise<void> {
+      return markIndexing(db, videoId);
+    },
+    updateMetadata(
+      videoId: string,
+      metadata: VideoMetadataInput
+    ): Promise<void> {
+      return updateMetadata(db, videoId, metadata);
+    },
+    markIndexed(videoId: string): Promise<void> {
+      return markIndexed(db, videoId);
+    },
+    markFailed(videoId: string, reason: string): Promise<void> {
+      return markFailed(db, videoId, reason);
+    },
+    getVideoForJob(videoId: string): Promise<VideoRecord | null> {
+      return getVideoForJob(db, videoId);
+    }
+  };
+}
+
+async function createOrGetVideo(
+  db: Db,
+  input: CreateVideoInput
+): Promise<VideoRecord> {
+  const result = await db.query<VideoRow>(
     `
       INSERT INTO videos (source, source_video_id, url, status)
       VALUES ($1, $2, $3, 'pending')
@@ -22,8 +65,8 @@ export async function createOrGetVideo(input: {
   return mapVideo(result.rows[0]!);
 }
 
-export async function listRecent(limit: number): Promise<VideoRecord[]> {
-  const result = await getDb().query<VideoRow>(
+async function listRecent(db: Db, limit: number): Promise<VideoRecord[]> {
+  const result = await db.query<VideoRow>(
     `
       SELECT *
       FROM videos
@@ -36,8 +79,8 @@ export async function listRecent(limit: number): Promise<VideoRecord[]> {
   return result.rows.map(mapVideo);
 }
 
-export async function markIndexing(videoId: string): Promise<void> {
-  await getDb().query(
+async function markIndexing(db: Db, videoId: string): Promise<void> {
+  await db.query(
     `
       UPDATE videos
       SET status = 'indexing',
@@ -49,16 +92,12 @@ export async function markIndexing(videoId: string): Promise<void> {
   );
 }
 
-export async function updateMetadata(
+async function updateMetadata(
+  db: Db,
   videoId: string,
-  metadata: {
-    title: string | null;
-    channelName: string | null;
-    thumbnailUrl: string | null;
-    durationSeconds: number | null;
-  }
+  metadata: VideoMetadataInput
 ): Promise<void> {
-  await getDb().query(
+  await db.query(
     `
       UPDATE videos
       SET title = $2,
@@ -72,8 +111,8 @@ export async function updateMetadata(
   );
 }
 
-export async function markIndexed(videoId: string): Promise<void> {
-  await getDb().query(
+async function markIndexed(db: Db, videoId: string): Promise<void> {
+  await db.query(
     `
       UPDATE videos
       SET status = 'indexed',
@@ -86,8 +125,8 @@ export async function markIndexed(videoId: string): Promise<void> {
   );
 }
 
-export async function markFailed(videoId: string, reason: string): Promise<void> {
-  await getDb().query(
+async function markFailed(db: Db, videoId: string, reason: string): Promise<void> {
+  await db.query(
     `
       UPDATE videos
       SET status = 'failed',
@@ -97,4 +136,17 @@ export async function markFailed(videoId: string, reason: string): Promise<void>
     `,
     [videoId, reason]
   );
+}
+
+async function getVideoForJob(db: Db, videoId: string): Promise<VideoRecord | null> {
+  const result = await db.query<VideoRow>(
+    `
+      SELECT *
+      FROM videos
+      WHERE id = $1
+    `,
+    [videoId]
+  );
+
+  return result.rows[0] ? mapVideo(result.rows[0]) : null;
 }

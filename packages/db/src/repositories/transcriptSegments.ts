@@ -1,6 +1,6 @@
 import type { SearchResult } from "@svs/shared";
 import { buildYouTubeTimestampUrl } from "@svs/shared";
-import { getDb } from "../client";
+import type { Db } from "../client";
 import { vectorLiteral } from "../rows";
 import type { SearchRow } from "../types";
 
@@ -12,8 +12,21 @@ export type TranscriptSegmentInput = {
   embedding: number[];
 };
 
-export async function replaceSegments(videoId: string, segments: TranscriptSegmentInput[]): Promise<void> {
-  const client = await getDb().connect();
+export type TranscriptSegmentRepository = ReturnType<typeof createTranscriptSegmentRepository>;
+
+export function createTranscriptSegmentRepository(db: Db) {
+  return {
+    replaceSegments(videoId: string, segments: TranscriptSegmentInput[]): Promise<void> {
+      return replaceSegments(db, videoId, segments);
+    },
+    search(queryEmbedding: number[], limit: number): Promise<SearchResult[]> {
+      return search(db, queryEmbedding, limit);
+    }
+  };
+}
+
+async function replaceSegments(db: Db, videoId: string, segments: TranscriptSegmentInput[]): Promise<void> {
+  const client = await db.connect();
 
   try {
     await client.query("BEGIN");
@@ -52,23 +65,24 @@ export async function replaceSegments(videoId: string, segments: TranscriptSegme
   }
 }
 
-export async function search(queryEmbedding: number[], limit: number): Promise<SearchResult[]> {
-  const result = await getDb().query<SearchRow>(
+async function search(db: Db, queryEmbedding: number[], limit: number): Promise<SearchResult[]> {
+  const result = await db.query<SearchRow>(
     `
       SELECT
-        videos.id AS video_id,
-        videos.source,
-        videos.source_video_id,
-        videos.title,
-        videos.channel_name,
-        videos.thumbnail_url,
-        transcript_segments.start_seconds,
-        transcript_segments.end_seconds,
-        transcript_segments.text,
-        (transcript_segments.embedding <=> $1::vector)::float8 AS distance
-      FROM transcript_segments
-      INNER JOIN videos ON videos.id = transcript_segments.video_id
-      ORDER BY transcript_segments.embedding <=> $1::vector
+        v.id AS video_id,
+        v.source,
+        v.source_video_id,
+        v.title,
+        v.channel_name,
+        v.thumbnail_url,
+        ts.start_seconds,
+        ts.end_seconds,
+        ts.text,
+        (ts.embedding <=> $1::vector)::float8 AS distance
+      FROM transcript_segments ts
+      INNER JOIN videos v ON v.id = ts.video_id
+      WHERE v.status = 'indexed'
+      ORDER BY ts.embedding <=> $1::vector
       LIMIT $2
     `,
     [vectorLiteral(queryEmbedding), limit]

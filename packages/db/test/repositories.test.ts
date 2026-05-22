@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { closeDb, getDb } from "../src/client";
-import { claimNextJob, enqueueIndexingJob } from "../src/repositories/jobs";
-import { replaceSegments, search } from "../src/repositories/transcriptSegments";
-import { createOrGetVideo } from "../src/repositories/videos";
+import { createDb } from "../src/client";
+import { createJobRepository } from "../src/repositories/jobs";
+import { createTranscriptSegmentRepository } from "../src/repositories/transcriptSegments";
+import { createVideoRepository } from "../src/repositories/videos";
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
 const describeDb = hasDatabase ? describe : describe.skip;
-const db = hasDatabase ? getDb() : undefined;
+const db = hasDatabase ? createDb() : undefined;
+const videos = db ? createVideoRepository(db) : undefined;
+const jobs = db ? createJobRepository(db) : undefined;
+const segments = db ? createTranscriptSegmentRepository(db) : undefined;
 
 function randomVideoId() {
   return randomUUID().replaceAll("-", "").slice(0, 11);
@@ -25,45 +28,47 @@ describeDb("database repositories", () => {
   });
 
   afterAll(async () => {
-    await closeDb();
+    await db?.end();
   });
 
   it("createOrGetVideo deduplicates by source and sourceVideoId", async () => {
     const sourceVideoId = randomVideoId();
-    const first = await createOrGetVideo({
+    const first = await videos!.createOrGetVideo({
       source: "youtube",
       sourceVideoId,
       url: `https://www.youtube.com/watch?v=${sourceVideoId}`
     });
-    const second = await createOrGetVideo({
+    const second = await videos!.createOrGetVideo({
       source: "youtube",
       sourceVideoId,
       url: `https://www.youtube.com/watch?v=${sourceVideoId}`
     });
+    const jobVideo = await videos!.getVideoForJob(first.id);
 
     expect(second.id).toBe(first.id);
     expect(second.source).toBe("youtube");
     expect(second.sourceVideoId).toBe(sourceVideoId);
+    expect(jobVideo?.id).toBe(first.id);
   });
 
   it("enqueueIndexingJob and claimNextJob claim the oldest pending job", async () => {
     const olderSourceVideoId = randomVideoId();
     const newerSourceVideoId = randomVideoId();
-    const olderVideo = await createOrGetVideo({
+    const olderVideo = await videos!.createOrGetVideo({
       source: "youtube",
       sourceVideoId: olderSourceVideoId,
       url: `https://www.youtube.com/watch?v=${olderSourceVideoId}`
     });
-    const newerVideo = await createOrGetVideo({
+    const newerVideo = await videos!.createOrGetVideo({
       source: "youtube",
       sourceVideoId: newerSourceVideoId,
       url: `https://www.youtube.com/watch?v=${newerSourceVideoId}`
     });
 
-    await enqueueIndexingJob(olderVideo.id);
-    await enqueueIndexingJob(newerVideo.id);
+    await jobs!.enqueueIndexingJob(olderVideo.id);
+    await jobs!.enqueueIndexingJob(newerVideo.id);
 
-    const claimed = await claimNextJob({ lockTimeoutSeconds: 60, maxAttempts: 3 });
+    const claimed = await jobs!.claimNextJob({ lockTimeoutSeconds: 60, maxAttempts: 3 });
 
     expect(claimed?.videoId).toBe(olderVideo.id);
     expect(claimed?.status).toBe("running");
@@ -73,13 +78,13 @@ describeDb("database repositories", () => {
 
   it("replaceSegments and search return youtube result metadata with a snippet", async () => {
     const sourceVideoId = randomVideoId();
-    const video = await createOrGetVideo({
+    const video = await videos!.createOrGetVideo({
       source: "youtube",
       sourceVideoId,
       url: `https://www.youtube.com/watch?v=${sourceVideoId}`
     });
 
-    await replaceSegments(video.id, [
+    await segments!.replaceSegments(video.id, [
       {
         startSeconds: 12.4,
         endSeconds: 18.2,
@@ -89,7 +94,10 @@ describeDb("database repositories", () => {
       }
     ]);
 
-    const results = await search(fakeEmbedding(), 1);
+    expect(await segments!.search(fakeEmbedding(), 1)).toHaveLength(0);
+
+    await videos!.markIndexed(video.id);
+    const results = await segments!.search(fakeEmbedding(), 1);
 
     expect(results).toHaveLength(1);
     expect(results[0]).toMatchObject({

@@ -1,11 +1,30 @@
-import { getDb } from "../client";
+import type { Db } from "../client";
 import { mapJob } from "../rows";
 import type { JobRow } from "../types";
 
 export type IndexingJobRecord = ReturnType<typeof mapJob>;
 
-export async function enqueueIndexingJob(videoId: string): Promise<void> {
-  await getDb().query(
+export type JobRepository = ReturnType<typeof createJobRepository>;
+
+export function createJobRepository(db: Db) {
+  return {
+    enqueueIndexingJob(videoId: string): Promise<void> {
+      return enqueueIndexingJob(db, videoId);
+    },
+    claimNextJob(input: { lockTimeoutSeconds: number; maxAttempts: number }): Promise<IndexingJobRecord | null> {
+      return claimNextJob(db, input);
+    },
+    completeJob(jobId: string): Promise<void> {
+      return completeJob(db, jobId);
+    },
+    failJob(jobId: string, message: string): Promise<void> {
+      return failJob(db, jobId, message);
+    }
+  };
+}
+
+async function enqueueIndexingJob(db: Db, videoId: string): Promise<void> {
+  await db.query(
     `
       INSERT INTO indexing_jobs (video_id, status)
       SELECT $1, 'pending'
@@ -20,11 +39,14 @@ export async function enqueueIndexingJob(videoId: string): Promise<void> {
   );
 }
 
-export async function claimNextJob(input: {
+async function claimNextJob(
+  db: Db,
+  input: {
   lockTimeoutSeconds: number;
   maxAttempts: number;
-}): Promise<IndexingJobRecord | null> {
-  const result = await getDb().query<JobRow>(
+  }
+): Promise<IndexingJobRecord | null> {
+  const result = await db.query<JobRow>(
     `
       WITH next_job AS (
         SELECT id
@@ -57,8 +79,8 @@ export async function claimNextJob(input: {
   return result.rows[0] ? mapJob(result.rows[0]) : null;
 }
 
-export async function completeJob(jobId: string): Promise<void> {
-  await getDb().query(
+async function completeJob(db: Db, jobId: string): Promise<void> {
+  await db.query(
     `
       UPDATE indexing_jobs
       SET status = 'succeeded',
@@ -71,8 +93,8 @@ export async function completeJob(jobId: string): Promise<void> {
   );
 }
 
-export async function failJob(jobId: string, message: string): Promise<void> {
-  await getDb().query(
+async function failJob(db: Db, jobId: string, message: string): Promise<void> {
+  await db.query(
     `
       UPDATE indexing_jobs
       SET status = 'failed',

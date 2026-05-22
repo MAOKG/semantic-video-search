@@ -33,6 +33,7 @@ export type VideoRecord = z.infer<typeof videoRecordSchema>;
 
 export const searchResultSchema = z.object({
   videoId: z.string().uuid(),
+  source: sourcePlatformSchema,
   sourceVideoId: z.string(),
   title: z.string(),
   channelName: z.string().nullable(),

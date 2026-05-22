@@ -10,3 +10,15 @@ export function createDb(connectionString = process.env.DATABASE_URL): Db {
   }
   return new Pool({ connectionString });
 }
+
+let defaultDb: Db | undefined;
+
+export function getDb(connectionString = process.env.DATABASE_URL): Db {
+  defaultDb ??= createDb(connectionString);
+  return defaultDb;
+}
+
+export async function closeDb(): Promise<void> {
+  await defaultDb?.end();
+  defaultDb = undefined;
+}

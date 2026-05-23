@@ -30,8 +30,21 @@ describe("segmentCaptions", () => {
     ];
 
     expect(segmentCaptions(cues, { maxDurationSeconds: 35, maxChars: 200 })).toEqual([
-      { startSeconds: 0, endSeconds: 40, text: "first second" },
+      { startSeconds: 0, endSeconds: 20, text: "first" },
+      { startSeconds: 20, endSeconds: 40, text: "second" },
       { startSeconds: 40, endSeconds: 60, text: "third" }
+    ]);
+  });
+
+  it("splits before appending a cue that would exceed the duration limit", () => {
+    const cues: CaptionCue[] = [
+      { text: "almost full", startSeconds: 0, durationSeconds: 34 },
+      { text: "overflow", startSeconds: 34, durationSeconds: 2 }
+    ];
+
+    expect(segmentCaptions(cues, { maxDurationSeconds: 35, maxChars: 200 })).toEqual([
+      { startSeconds: 0, endSeconds: 34, text: "almost full" },
+      { startSeconds: 34, endSeconds: 36, text: "overflow" }
     ]);
   });
 });

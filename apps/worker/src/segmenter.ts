@@ -36,9 +36,9 @@ export function segmentCaptions(cues: CaptionCue[], options: SegmentOptions = DE
     }
 
     const nextText: string = `${current.text} ${cleanText}`;
-    const currentDuration = current.endSeconds - current.startSeconds;
+    const nextDuration = cueEnd - current.startSeconds;
 
-    if (currentDuration >= options.maxDurationSeconds || nextText.length > options.maxChars) {
+    if (nextDuration > options.maxDurationSeconds || nextText.length > options.maxChars) {
       segments.push(current);
       current = { startSeconds: cue.startSeconds, endSeconds: cueEnd, text: cleanText };
     } else {

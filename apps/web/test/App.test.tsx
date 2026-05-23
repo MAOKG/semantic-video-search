@@ -76,6 +76,9 @@ describe("App", () => {
     render(<App api={api} />);
 
     expect(await screen.findByText("React Hooks Deep Dive")).toBeInTheDocument();
+    expect(
+      screen.getByText("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+    ).toBeInTheDocument();
     expect(screen.getByText("pending")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("YouTube URL"), {

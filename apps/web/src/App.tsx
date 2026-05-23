@@ -154,6 +154,9 @@ export function App({ api = defaultApi }: AppProps) {
                 <li key={video.id} className="video-row">
                   <div>
                     <h3>{video.title ?? video.url}</h3>
+                    {video.title ? (
+                      <p className="source-url">{video.url}</p>
+                    ) : null}
                     <p>{video.channelName ?? video.source}</p>
                     {video.failureReason ? (
                       <p className="failure">{video.failureReason}</p>

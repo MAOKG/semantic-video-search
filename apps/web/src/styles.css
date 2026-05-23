@@ -1,0 +1,285 @@
+:root {
+  color: #17202a;
+  background: #f6f7f9;
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  font-synthesis: none;
+  line-height: 1.5;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  border: 1px solid #1f5f8b;
+  border-radius: 6px;
+  background: #1f5f8b;
+  color: #ffffff;
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 42px;
+  padding: 0 16px;
+  white-space: nowrap;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+input {
+  min-height: 42px;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #c8d0d9;
+  border-radius: 6px;
+  color: #17202a;
+  padding: 0 12px;
+}
+
+label {
+  color: #2d3b45;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.workbench {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  border-right: 1px solid #dbe1e8;
+  background: #ffffff;
+  padding: 20px;
+}
+
+.search-area {
+  padding: 24px;
+}
+
+.panel {
+  border-bottom: 1px solid #e2e7ed;
+  padding: 0 0 20px;
+}
+
+.panel + .panel {
+  padding-top: 20px;
+}
+
+.section-heading h1,
+.section-title h2,
+.result-card h2,
+.video-row h3 {
+  margin: 0;
+}
+
+.section-heading h1 {
+  font-size: 1.35rem;
+}
+
+.section-heading p,
+.empty,
+.video-row p,
+.result-card p {
+  color: #5b6773;
+}
+
+.section-title {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.section-title h2 {
+  font-size: 1rem;
+}
+
+.section-title span {
+  color: #637381;
+  font-size: 0.8rem;
+}
+
+.stack {
+  display: grid;
+  gap: 8px;
+}
+
+.inline-form {
+  display: flex;
+  gap: 8px;
+}
+
+.status {
+  border-radius: 6px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+}
+
+.status.idle {
+  background: #eef2f6;
+  color: #3d4c59;
+}
+
+.status.success {
+  background: #e6f4ea;
+  color: #1f6b3a;
+}
+
+.status.error,
+.failure {
+  background: #fbeaea;
+  color: #9b1c1c;
+}
+
+.recent {
+  border-bottom: 0;
+}
+
+.video-list {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.video-row {
+  align-items: start;
+  border: 1px solid #e2e7ed;
+  border-radius: 8px;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 12px;
+}
+
+.video-row h3 {
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.video-row p {
+  font-size: 0.84rem;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.failure {
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+.badge {
+  border-radius: 8px;
+  color: #28323c;
+  background: #eef2f6;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  text-transform: capitalize;
+}
+
+.badge.indexed {
+  background: #e6f4ea;
+  color: #1f6b3a;
+}
+
+.badge.indexing,
+.badge.pending {
+  background: #fff2cc;
+  color: #6f4f00;
+}
+
+.badge.failed {
+  background: #fbeaea;
+  color: #9b1c1c;
+}
+
+.search-form {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.results {
+  display: grid;
+  gap: 12px;
+}
+
+.result-card {
+  background: #ffffff;
+  border: 1px solid #dbe1e8;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.result-meta {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  justify-content: space-between;
+}
+
+.result-meta h2 {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.result-meta span {
+  color: #637381;
+  font-size: 0.86rem;
+}
+
+.result-card p {
+  margin: 10px 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.result-card a {
+  color: #1f5f8b;
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .workbench {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    border-right: 0;
+    border-bottom: 1px solid #dbe1e8;
+  }
+
+  .search-area,
+  .sidebar {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .inline-form {
+    flex-direction: column;
+  }
+
+  button {
+    width: 100%;
+  }
+}

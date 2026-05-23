@@ -18,6 +18,7 @@ function createDependencies(overrides: Partial<WorkerDependencies> = {}): Worker
         finishedAt: null
       })),
       completeJob: vi.fn(async () => undefined),
+      recordFailedAttempt: vi.fn(async () => true),
       failJob: vi.fn(async () => undefined)
     },
     videos: {
@@ -111,8 +112,78 @@ describe("createJobProcessor", () => {
 
     expect(processed).toBe(true);
     expect(dependencies.videos.markFailed).toHaveBeenCalledWith("video-1", "No usable captions found");
-    expect(dependencies.jobs.failJob).toHaveBeenCalledWith("job-1", "No usable captions found");
+    expect(dependencies.jobs.recordFailedAttempt).toHaveBeenCalledWith("job-1", "No usable captions found", 3);
     expect(dependencies.segments.replaceSegments).not.toHaveBeenCalled();
+    expect(dependencies.jobs.completeJob).not.toHaveBeenCalled();
+  });
+
+  it("records a retryable failure without marking the video failed", async () => {
+    const dependencies = createDependencies({
+      jobs: {
+        claimNextJob: vi.fn(async () => ({
+          id: "job-1",
+          videoId: "video-1",
+          status: "running" as const,
+          attempts: 1,
+          lockedAt: new Date("2026-05-23T12:00:00.000Z"),
+          lastError: null,
+          createdAt: new Date("2026-05-23T11:00:00.000Z"),
+          updatedAt: new Date("2026-05-23T12:00:00.000Z"),
+          finishedAt: null
+        })),
+        completeJob: vi.fn(async () => undefined),
+        recordFailedAttempt: vi.fn(async () => false),
+        failJob: vi.fn(async () => undefined)
+      },
+      youtube: {
+        fetchMetadata: vi.fn(async () => {
+          throw new Error("YouTube temporarily unavailable");
+        }),
+        fetchCaptions: vi.fn(async () => ({ language: null, cues: [] }))
+      }
+    });
+    const processor = createJobProcessor(dependencies);
+
+    const processed = await processor.processNext();
+
+    expect(processed).toBe(true);
+    expect(dependencies.jobs.recordFailedAttempt).toHaveBeenCalledWith("job-1", "YouTube temporarily unavailable", 3);
+    expect(dependencies.videos.markFailed).not.toHaveBeenCalled();
+    expect(dependencies.jobs.completeJob).not.toHaveBeenCalled();
+  });
+
+  it("marks the video failed when a handled failure exhausts attempts", async () => {
+    const dependencies = createDependencies({
+      jobs: {
+        claimNextJob: vi.fn(async () => ({
+          id: "job-1",
+          videoId: "video-1",
+          status: "running" as const,
+          attempts: 3,
+          lockedAt: new Date("2026-05-23T12:00:00.000Z"),
+          lastError: null,
+          createdAt: new Date("2026-05-23T11:00:00.000Z"),
+          updatedAt: new Date("2026-05-23T12:00:00.000Z"),
+          finishedAt: null
+        })),
+        completeJob: vi.fn(async () => undefined),
+        recordFailedAttempt: vi.fn(async () => true),
+        failJob: vi.fn(async () => undefined)
+      },
+      youtube: {
+        fetchMetadata: vi.fn(async () => {
+          throw new Error("OpenAI rate limit");
+        }),
+        fetchCaptions: vi.fn(async () => ({ language: null, cues: [] }))
+      }
+    });
+    const processor = createJobProcessor(dependencies);
+
+    const processed = await processor.processNext();
+
+    expect(processed).toBe(true);
+    expect(dependencies.jobs.recordFailedAttempt).toHaveBeenCalledWith("job-1", "OpenAI rate limit", 3);
+    expect(dependencies.videos.markFailed).toHaveBeenCalledWith("video-1", "OpenAI rate limit");
     expect(dependencies.jobs.completeJob).not.toHaveBeenCalled();
   });
 
@@ -121,6 +192,7 @@ describe("createJobProcessor", () => {
       jobs: {
         claimNextJob: vi.fn(async () => null),
         completeJob: vi.fn(async () => undefined),
+        recordFailedAttempt: vi.fn(async () => false),
         failJob: vi.fn(async () => undefined)
       }
     });
@@ -136,6 +208,7 @@ describe("createJobProcessor", () => {
     expect(dependencies.segments.replaceSegments).not.toHaveBeenCalled();
     expect(dependencies.jobs.completeJob).not.toHaveBeenCalled();
     expect(dependencies.jobs.failJob).not.toHaveBeenCalled();
+    expect(dependencies.jobs.recordFailedAttempt).not.toHaveBeenCalled();
   });
 
   it("marks failed instead of writing segments when embedding count does not match segment count", async () => {
@@ -149,7 +222,11 @@ describe("createJobProcessor", () => {
     expect(processed).toBe(true);
     expect(dependencies.segments.replaceSegments).not.toHaveBeenCalled();
     expect(dependencies.videos.markFailed).toHaveBeenCalledWith("video-1", "Embedding count did not match segment count");
-    expect(dependencies.jobs.failJob).toHaveBeenCalledWith("job-1", "Embedding count did not match segment count");
+    expect(dependencies.jobs.recordFailedAttempt).toHaveBeenCalledWith(
+      "job-1",
+      "Embedding count did not match segment count",
+      3
+    );
     expect(dependencies.jobs.completeJob).not.toHaveBeenCalled();
   });
 });

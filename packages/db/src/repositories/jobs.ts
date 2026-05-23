@@ -17,6 +17,9 @@ export function createJobRepository(db: Db) {
     completeJob(jobId: string): Promise<void> {
       return completeJob(db, jobId);
     },
+    recordFailedAttempt(jobId: string, message: string, maxAttempts: number): Promise<boolean> {
+      return recordFailedAttempt(db, jobId, message, maxAttempts);
+    },
     failJob(jobId: string, message: string): Promise<void> {
       return failJob(db, jobId, message);
     }
@@ -91,6 +94,33 @@ async function completeJob(db: Db, jobId: string): Promise<void> {
     `,
     [jobId]
   );
+}
+
+async function recordFailedAttempt(
+  db: Db,
+  jobId: string,
+  message: string,
+  maxAttempts: number
+): Promise<boolean> {
+  const result = await db.query<{ terminal: boolean }>(
+    `
+      UPDATE indexing_jobs
+      SET status = CASE WHEN attempts >= $3 THEN 'failed' ELSE 'pending' END,
+          locked_at = NULL,
+          last_error = $2,
+          updated_at = now(),
+          finished_at = CASE WHEN attempts >= $3 THEN now() ELSE NULL END
+      WHERE id = $1
+      RETURNING status = 'failed' AS terminal
+    `,
+    [jobId, message, maxAttempts]
+  );
+
+  const row = result.rows[0];
+  if (!row) {
+    throw new Error(`Indexing job ${jobId} not found`);
+  }
+  return row.terminal;
 }
 
 async function failJob(db: Db, jobId: string, message: string): Promise<void> {

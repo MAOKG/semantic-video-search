@@ -76,6 +76,56 @@ describeDb("database repositories", () => {
     expect(claimed?.lockedAt).toBeInstanceOf(Date);
   });
 
+  it("recordFailedAttempt requeues until max attempts are exhausted", async () => {
+    const sourceVideoId = randomVideoId();
+    const video = await videos!.createOrGetVideo({
+      source: "youtube",
+      sourceVideoId,
+      url: `https://www.youtube.com/watch?v=${sourceVideoId}`
+    });
+
+    await jobs!.enqueueIndexingJob(video.id);
+    const firstClaim = await jobs!.claimNextJob({ lockTimeoutSeconds: 60, maxAttempts: 3 });
+    const firstTerminal = await jobs!.recordFailedAttempt(firstClaim!.id, "temporary outage", 3);
+    const firstFailureRows = await db!.query<{
+      status: string;
+      locked_at: Date | null;
+      last_error: string | null;
+      finished_at: Date | null;
+    }>("SELECT status, locked_at, last_error, finished_at FROM indexing_jobs WHERE id = $1", [firstClaim!.id]);
+    const retryClaim = await jobs!.claimNextJob({ lockTimeoutSeconds: 60, maxAttempts: 3 });
+    const secondTerminal = await jobs!.recordFailedAttempt(retryClaim!.id, "still down", 2);
+    const terminalFailureRows = await db!.query<{
+      status: string;
+      locked_at: Date | null;
+      last_error: string | null;
+      finished_at: Date | null;
+    }>("SELECT status, locked_at, last_error, finished_at FROM indexing_jobs WHERE id = $1", [retryClaim!.id]);
+    const exhaustedClaim = await jobs!.claimNextJob({ lockTimeoutSeconds: 60, maxAttempts: 3 });
+
+    expect(firstTerminal).toBe(false);
+    expect(firstFailureRows.rows[0]).toMatchObject({
+      status: "pending",
+      locked_at: null,
+      last_error: "temporary outage",
+      finished_at: null
+    });
+    expect(retryClaim).toMatchObject({
+      id: firstClaim!.id,
+      status: "running",
+      attempts: 2,
+      lastError: null
+    });
+    expect(secondTerminal).toBe(true);
+    expect(terminalFailureRows.rows[0]).toMatchObject({
+      status: "failed",
+      locked_at: null,
+      last_error: "still down"
+    });
+    expect(terminalFailureRows.rows[0]?.finished_at).toBeInstanceOf(Date);
+    expect(exhaustedClaim).toBeNull();
+  });
+
   it("replaceSegments and search return youtube result metadata with a snippet", async () => {
     const sourceVideoId = randomVideoId();
     const video = await videos!.createOrGetVideo({

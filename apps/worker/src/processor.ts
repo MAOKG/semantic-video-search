@@ -12,6 +12,7 @@ export type WorkerDependencies = {
   jobs: {
     claimNextJob(input: { lockTimeoutSeconds: number; maxAttempts: number }): Promise<IndexingJobRecord | null>;
     completeJob(jobId: string): Promise<void>;
+    recordFailedAttempt(jobId: string, message: string, maxAttempts: number): Promise<boolean>;
     failJob(jobId: string, message: string): Promise<void>;
   };
   videos: {
@@ -92,8 +93,10 @@ export function createJobProcessor(dependencies: WorkerDependencies): JobProcess
         await dependencies.jobs.completeJob(job.id);
       } catch (error) {
         const message = readableErrorMessage(error);
-        await dependencies.videos.markFailed(videoId, message);
-        await dependencies.jobs.failJob(job.id, message);
+        const terminal = await dependencies.jobs.recordFailedAttempt(job.id, message, dependencies.maxAttempts);
+        if (terminal) {
+          await dependencies.videos.markFailed(videoId, message);
+        }
       }
 
       return true;

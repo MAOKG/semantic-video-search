@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -59,6 +60,15 @@ function createApi(overrides: Partial<WebApi> = {}): WebApi {
   };
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((promiseResolve) => {
+    resolve = promiseResolve;
+  });
+
+  return { promise, resolve };
+}
+
 describe("App", () => {
   afterEach(() => {
     cleanup();
@@ -110,6 +120,48 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add video" }));
 
     expect(await screen.findByText("Unsupported YouTube URL")).toBeInTheDocument();
+  });
+
+  it("keeps refreshed recent videos when the initial load resolves later", async () => {
+    const initialRecent = deferred<{ videos: VideoRecord[] }>();
+    const api = createApi({
+      listRecentVideos: vi
+        .fn()
+        .mockReturnValueOnce(initialRecent.promise)
+        .mockResolvedValueOnce({
+          videos: [
+            videoRecord({
+              id: "00000000-0000-4000-8000-000000000002",
+              title: "Fresh Import",
+              status: "indexing"
+            })
+          ]
+        })
+    });
+
+    render(<App api={api} />);
+
+    expect(screen.getByText("Loading")).toBeInTheDocument();
+    expect(screen.queryByText("No recent videos yet.")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("YouTube URL"), {
+      target: { value: "https://youtu.be/dQw4w9WgXcQ" }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add video" }));
+
+    expect(await screen.findByText("Fresh Import")).toBeInTheDocument();
+
+    await act(async () => {
+      initialRecent.resolve({
+        videos: [videoRecord({ title: "Stale Mount Result", status: "pending" })]
+      });
+      await initialRecent.promise;
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByText("Stale Mount Result")).not.toBeInTheDocument()
+    );
+    expect(screen.getByText("Fresh Import")).toBeInTheDocument();
   });
 
   it("searches transcripts and renders timestamp links", async () => {

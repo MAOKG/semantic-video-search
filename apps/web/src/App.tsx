@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { SearchResult, VideoRecord } from "@svs/shared";
 import defaultApi, { type WebApi } from "./api";
 
@@ -38,25 +38,34 @@ export function App({ api = defaultApi }: AppProps) {
   const [isImporting, setIsImporting] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [isLoadingRecent, setIsLoadingRecent] = useState(true);
+  const recentRequestId = useRef(0);
 
-  async function loadRecentVideos() {
+  const loadRecentVideos = useCallback(async () => {
+    const requestId = recentRequestId.current + 1;
+    recentRequestId.current = requestId;
     setIsLoadingRecent(true);
     try {
       const response = await api.listRecentVideos();
-      setRecentVideos(response.videos);
+      if (requestId === recentRequestId.current) {
+        setRecentVideos(response.videos);
+      }
     } catch (error) {
-      setImportStatus({
-        tone: "error",
-        message: errorMessage(error, "Could not load recent videos")
-      });
+      if (requestId === recentRequestId.current) {
+        setImportStatus({
+          tone: "error",
+          message: errorMessage(error, "Could not load recent videos")
+        });
+      }
     } finally {
-      setIsLoadingRecent(false);
+      if (requestId === recentRequestId.current) {
+        setIsLoadingRecent(false);
+      }
     }
-  }
+  }, [api]);
 
   useEffect(() => {
     void loadRecentVideos();
-  }, []);
+  }, [loadRecentVideos]);
 
   async function handleImport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -166,9 +175,9 @@ export function App({ api = defaultApi }: AppProps) {
                 </li>
               ))}
             </ul>
-          ) : (
+          ) : !isLoadingRecent ? (
             <p className="empty">No recent videos yet.</p>
-          )}
+          ) : null}
         </section>
       </aside>
 

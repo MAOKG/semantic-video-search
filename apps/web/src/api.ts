@@ -8,7 +8,13 @@ export type WebApi = {
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
-  const json = await response.json().catch(() => ({}));
+  let json: unknown;
+
+  try {
+    json = await response.json();
+  } catch {
+    throw new Error("Request failed");
+  }
 
   if (!response.ok) {
     const message =

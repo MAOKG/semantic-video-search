@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { segmentCaptions, type CaptionCue } from "../src/segmenter";
+import { DEFAULT_OPTIONS, segmentCaptions, type CaptionCue } from "../src/segmenter";
 
 describe("segmentCaptions", () => {
+  it("exports the default segment options", () => {
+    expect(DEFAULT_OPTIONS).toEqual({ maxDurationSeconds: 60, maxChars: 700 });
+  });
+
   it("merges nearby caption cues into readable segments", () => {
     const cues: CaptionCue[] = [
       { text: "React effects can return a cleanup function.", startSeconds: 10, durationSeconds: 4 },

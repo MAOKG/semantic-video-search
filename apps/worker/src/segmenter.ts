@@ -15,7 +15,7 @@ export type SegmentOptions = {
   maxChars: number;
 };
 
-const DEFAULT_OPTIONS: SegmentOptions = {
+export const DEFAULT_OPTIONS: SegmentOptions = {
   maxDurationSeconds: 60,
   maxChars: 700
 };

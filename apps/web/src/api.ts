@@ -1,9 +1,9 @@
-import type { SearchResult, VideoRecord } from "@svs/shared";
+import type { SearchResponse, VideoRecord } from "@svs/shared";
 
 export type WebApi = {
-  importVideo(url: string): Promise<VideoRecord>;
-  listRecentVideos(): Promise<VideoRecord[]>;
-  search(query: string): Promise<SearchResult[]>;
+  importVideo(url: string): Promise<{ video: VideoRecord }>;
+  listRecentVideos(): Promise<{ videos: VideoRecord[] }>;
+  search(query: string): Promise<SearchResponse>;
 };
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -23,29 +23,22 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 const api: WebApi = {
   async importVideo(url) {
-    const response = await requestJson<{ video: VideoRecord }>("/api/videos", {
+    return requestJson<{ video: VideoRecord }>("/api/videos", {
       method: "POST",
       headers: {
         "content-type": "application/json"
       },
       body: JSON.stringify({ url })
     });
-    return response.video;
   },
 
   async listRecentVideos() {
-    const response = await requestJson<{ videos: VideoRecord[] }>(
-      "/api/videos/recent"
-    );
-    return response.videos;
+    return requestJson<{ videos: VideoRecord[] }>("/api/videos/recent");
   },
 
   async search(query) {
     const params = new URLSearchParams({ q: query });
-    const response = await requestJson<{ results: SearchResult[] }>(
-      `/api/search?${params.toString()}`
-    );
-    return response.results;
+    return requestJson<SearchResponse>(`/api/search?${params.toString()}`);
   }
 };
 

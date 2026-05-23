@@ -1,7 +1,13 @@
-import { cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  fireEvent
+} from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SearchResult, VideoRecord } from "@svs/shared";
+import type { SearchResponse, SearchResult, VideoRecord } from "@svs/shared";
 import { App } from "../src/App";
 import type { WebApi } from "../src/api";
 
@@ -43,9 +49,12 @@ function searchResult(overrides: Partial<SearchResult> = {}): SearchResult {
 
 function createApi(overrides: Partial<WebApi> = {}): WebApi {
   return {
-    importVideo: vi.fn(async () => videoRecord()),
-    listRecentVideos: vi.fn(async () => [videoRecord()]),
-    search: vi.fn(async () => [searchResult()]),
+    importVideo: vi.fn(async () => ({ video: videoRecord() })),
+    listRecentVideos: vi.fn(async () => ({ videos: [videoRecord()] })),
+    search: vi.fn(async (): Promise<SearchResponse> => ({
+      query: "cleanup effect",
+      results: [searchResult()]
+    })),
     ...overrides
   };
 }
@@ -59,10 +68,10 @@ describe("App", () => {
     const api = createApi({
       listRecentVideos: vi
         .fn()
-        .mockResolvedValueOnce([videoRecord()])
-        .mockResolvedValueOnce([
-          videoRecord({ title: "Queued Import", status: "indexing" })
-        ])
+        .mockResolvedValueOnce({ videos: [videoRecord()] })
+        .mockResolvedValueOnce({
+          videos: [videoRecord({ title: "Queued Import", status: "indexing" })]
+        })
     });
     render(<App api={api} />);
 
@@ -102,7 +111,7 @@ describe("App", () => {
 
   it("searches transcripts and renders timestamp links", async () => {
     const api = createApi({
-      listRecentVideos: vi.fn(async () => [])
+      listRecentVideos: vi.fn(async () => ({ videos: [] }))
     });
     render(<App api={api} />);
 

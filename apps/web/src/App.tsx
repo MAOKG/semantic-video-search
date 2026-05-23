@@ -42,7 +42,8 @@ export function App({ api = defaultApi }: AppProps) {
   async function loadRecentVideos() {
     setIsLoadingRecent(true);
     try {
-      setRecentVideos(await api.listRecentVideos());
+      const response = await api.listRecentVideos();
+      setRecentVideos(response.videos);
     } catch (error) {
       setImportStatus({
         tone: "error",
@@ -96,7 +97,8 @@ export function App({ api = defaultApi }: AppProps) {
     setIsSearching(true);
     setSearchStatus({ tone: "idle", message: "Searching transcripts..." });
     try {
-      setResults(await api.search(query));
+      const response = await api.search(query);
+      setResults(response.results);
       setSearchStatus({ tone: "idle", message: "" });
     } catch (error) {
       setResults([]);
